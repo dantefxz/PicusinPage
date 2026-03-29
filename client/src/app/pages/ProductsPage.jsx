@@ -1,12 +1,15 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { Star, Filter } from "lucide-react";
-import { products } from "../data/products";
 import { useCart } from "../context/CartContext";
+import { fetchProducts } from "../services/productsApi";
 
 export function ProductsPage() {
   const { addToCart } = useCart();
   const [selectedCategory, setSelectedCategory] = useState("all");
+  const [products, setProducts] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [hasError, setHasError] = useState(false);
 
   const categories = [
     { id: "all", label: "Todos" },
@@ -16,10 +19,36 @@ export function ProductsPage() {
     { id: "accessory", label: "Accesorios" },
   ];
 
-  const filteredProducts =
-    selectedCategory === "all"
-      ? products
-      : products.filter((p) => p.category === selectedCategory);
+  useEffect(() => {
+    let isMounted = true;
+
+    async function loadProducts() {
+      setIsLoading(true);
+      setHasError(false);
+
+      try {
+        const result = await fetchProducts({ category: selectedCategory });
+        if (isMounted) {
+          setProducts(result);
+        }
+      } catch (_error) {
+        if (isMounted) {
+          setHasError(true);
+          setProducts([]);
+        }
+      } finally {
+        if (isMounted) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    loadProducts();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [selectedCategory]);
 
   return (
     <div className="min-h-screen">
@@ -59,9 +88,26 @@ export function ProductsPage() {
           </div>
         </div>
 
+        {isLoading && (
+          <div className="text-center py-20">
+            <p className="text-gray-500 dark:text-gray-400 text-lg">
+              Cargando productos...
+            </p>
+          </div>
+        )}
+
+        {hasError && (
+          <div className="text-center py-20">
+            <p className="text-red-500 text-lg">
+              No se pudieron cargar los productos. Intenta nuevamente.
+            </p>
+          </div>
+        )}
+
         {/* Products Grid */}
+        {!isLoading && !hasError && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-          {filteredProducts.map((product) => (
+          {products.map((product) => (
             <div
               key={product.id}
               className="group relative bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border-2 border-gray-100 dark:border-gray-700 hover:border-transparent hover:shadow-2xl transition-all"
@@ -113,8 +159,9 @@ export function ProductsPage() {
             </div>
           ))}
         </div>
+        )}
 
-        {filteredProducts.length === 0 && (
+        {!isLoading && !hasError && products.length === 0 && (
           <div className="text-center py-20">
             <p className="text-gray-500 dark:text-gray-400 text-lg">
               No se encontraron productos en esta categoría.

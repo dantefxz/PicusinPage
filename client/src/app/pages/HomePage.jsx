@@ -1,11 +1,35 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { Star, TrendingUp, Sparkles } from "lucide-react";
-import { products } from "../data/products";
 import { useCart } from "../context/CartContext";
+import { fetchProducts } from "../services/productsApi";
 
 export function HomePage() {
   const { addToCart } = useCart();
-  const featuredProducts = products.slice(0, 3);
+  const [featuredProducts, setFeaturedProducts] = useState([]);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function loadFeaturedProducts() {
+      try {
+        const result = await fetchProducts({ limit: 3 });
+        if (isMounted) {
+          setFeaturedProducts(result);
+        }
+      } catch (_error) {
+        if (isMounted) {
+          setFeaturedProducts([]);
+        }
+      }
+    }
+
+    loadFeaturedProducts();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   return (
     <div>

@@ -1,13 +1,67 @@
+import { useEffect, useState } from "react";
 import { useParams, Link, useNavigate } from "react-router";
 import { Star, ShoppingCart, Package, ArrowLeft } from "lucide-react";
-import { products } from "../data/products";
 import { useCart } from "../context/CartContext";
+import { fetchProductById, fetchProducts } from "../services/productsApi";
 
 export function ProductDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { addToCart } = useCart();
-  const product = products.find((p) => p.id === id);
+  const [product, setProduct] = useState(null);
+  const [relatedProducts, setRelatedProducts] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function loadProduct() {
+      setIsLoading(true);
+      try {
+        const currentProduct = await fetchProductById(id);
+
+        if (!isMounted) {
+          return;
+        }
+
+        setProduct(currentProduct);
+
+        const related = await fetchProducts({
+          category: currentProduct.category,
+          limit: 8,
+        });
+
+        if (isMounted) {
+          setRelatedProducts(
+            related.filter((item) => item.id !== currentProduct.id).slice(0, 4)
+          );
+        }
+      } catch (_error) {
+        if (isMounted) {
+          setProduct(null);
+          setRelatedProducts([]);
+        }
+      } finally {
+        if (isMounted) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    loadProduct();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [id]);
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <p className="text-gray-600 dark:text-gray-300">Cargando producto...</p>
+      </div>
+    );
+  }
 
   if (!product) {
     return (
@@ -139,10 +193,7 @@ export function ProductDetailPage() {
             También te puede interesar
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-            {products
-              .filter((p) => p.id !== product.id && p.category === product.category)
-              .slice(0, 4)
-              .map((relatedProduct) => (
+            {relatedProducts.map((relatedProduct) => (
                 <Link
                   key={relatedProduct.id}
                   to={`/products/${relatedProduct.id}`}
