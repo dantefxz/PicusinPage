@@ -2,6 +2,17 @@
 
 API base para el front de `client`.
 
+## Arquitectura
+
+El backend esta organizado por capas:
+
+- `src/entities`: entidades de dominio
+- `src/exceptions`: excepciones de dominio y aplicacion
+- `src/repositories`: acceso a PostgreSQL
+- `src/services`: reglas de negocio
+- `src/controllers`: capa HTTP
+- `src/middlewares`: manejo de errores y async
+
 ## Requisitos
 
 - Node.js 20+
@@ -79,34 +90,6 @@ Agregar item a wishlist:
 {
 	"productId": "2"
 }
-```
-
-## Nota para migracion a PostgreSQL
-
-Carrito y wishlist estan en memoria por ahora. Cuando migres a DB, el contrato HTTP de los endpoints puede mantenerse igual y solo cambias la capa de servicios.
-
-## Entidades y tablas
-
-En Node no es obligatorio tener entities como en ORM, pero es buena practica definir:
-
-- esquema SQL de tablas
-- mapeos de filas de DB a respuesta de API
-
-Este proyecto ya tiene ambos:
-
-- migracion inicial: `db/migrations/001_init.sql`
-- contratos de entidades y mapeadores: `src/entity/models.js`
-
-### Tablas definidas
-
-- `products`
-- `cart_items`
-- `wishlist_items`
-
-### Ejecutar migracion (ejemplo con psql)
-
-```bash
-psql -h localhost -U postgres -d animeshop -f db/migrations/001_init.sql
 ```
 
 ### Seed de productos

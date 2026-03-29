@@ -1,56 +1,28 @@
-import { mapProductRowToApi } from "../entity/models.js";
-import { query } from "../db/pool.js";
+import { ProductEntity } from "../entities/ProductEntity.js";
+import { NotFoundError } from "../exceptions/NotFoundError.js";
 
-export async function listProducts({ category, search, limit } = {}) {
-  const filters = [];
-  const values = [];
-
-  if (category) {
-    values.push(category.toLowerCase());
-    filters.push(`category = $${values.length}`);
+export class ProductService {
+  constructor(productRepository) {
+    this.productRepository = productRepository;
   }
 
-  if (search) {
-    values.push(`%${search.toLowerCase()}%`);
-    filters.push(
-      `(LOWER(name) LIKE $${values.length} OR LOWER(description) LIKE $${values.length})`
-    );
+  async getProducts({ category, search, limit }) {
+    const rows = await this.productRepository.findAll({ category, search, limit });
+    return rows.map((row) => ProductEntity.fromRow(row).toJSON());
   }
 
-  let statement = `
-    SELECT id, name, category, price, image, description, stock, rating
-    FROM products
-  `;
+  async getProductById(id) {
+    const row = await this.productRepository.findById(id);
 
-  if (filters.length > 0) {
-    statement += ` WHERE ${filters.join(" AND ")}`;
+    if (!row) {
+      throw new NotFoundError("Producto no encontrado", "PRODUCT_NOT_FOUND");
+    }
+
+    return ProductEntity.fromRow(row).toJSON();
   }
 
-  statement += " ORDER BY id::int ASC";
-
-  if (Number.isInteger(limit) && limit > 0) {
-    values.push(limit);
-    statement += ` LIMIT $${values.length}`;
+  async exists(id) {
+    const row = await this.productRepository.findById(id);
+    return Boolean(row);
   }
-
-  const result = await query(statement, values);
-  return result.rows.map(mapProductRowToApi);
-}
-
-export async function findProductById(id) {
-  const result = await query(
-    `
-      SELECT id, name, category, price, image, description, stock, rating
-      FROM products
-      WHERE id = $1
-      LIMIT 1
-    `,
-    [id]
-  );
-
-  if (result.rows.length === 0) {
-    return null;
-  }
-
-  return mapProductRowToApi(result.rows[0]);
 }

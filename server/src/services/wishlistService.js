@@ -1,62 +1,36 @@
-import { query } from "../db/pool.js";
-import { mapProductRowToApi } from "../entity/models.js";
-import { SERVICE_ERRORS } from "./serviceErrors.js";
-import { findProductById } from "./productService.js";
+import { ProductEntity } from "../entities/ProductEntity.js";
+import { WishlistEntity } from "../entities/WishlistEntity.js";
+import { NotFoundError } from "../exceptions/NotFoundError.js";
 
-async function getWishlistRows() {
-  const result = await query(
-    `
-      SELECT
-        p.id,
-        p.name,
-        p.category,
-        p.price,
-        p.image,
-        p.description,
-        p.stock,
-        p.rating
-      FROM wishlist_items wi
-      INNER JOIN products p ON p.id = wi.product_id
-      ORDER BY wi.id ASC
-    `
-  );
-
-  return result.rows;
-}
-
-export async function getWishlist() {
-  const items = (await getWishlistRows()).map(mapProductRowToApi);
-
-  return {
-    items,
-    totalItems: items.length,
-  };
-}
-
-export async function addWishlistItem(productId) {
-  const product = await findProductById(productId);
-  if (!product) {
-    return { error: SERVICE_ERRORS.PRODUCT_NOT_FOUND };
+export class WishlistService {
+  constructor(wishlistRepository, productService) {
+    this.wishlistRepository = wishlistRepository;
+    this.productService = productService;
   }
 
-  await query(
-    `
-      INSERT INTO wishlist_items (product_id)
-      VALUES ($1)
-      ON CONFLICT (product_id) DO NOTHING
-    `,
-    [productId]
-  );
+  async getWishlist() {
+    const rows = await this.wishlistRepository.findDetailedItems();
+    const items = rows.map((row) => ProductEntity.fromRow(row));
+    return new WishlistEntity(items).toJSON();
+  }
 
-  return { wishlist: await getWishlist() };
-}
+  async addItem({ productId }) {
+    const exists = await this.productService.exists(productId);
+    if (!exists) {
+      throw new NotFoundError("Producto no encontrado", "PRODUCT_NOT_FOUND");
+    }
 
-export async function removeWishlistItem(productId) {
-  await query("DELETE FROM wishlist_items WHERE product_id = $1", [productId]);
-  return getWishlist();
-}
+    await this.wishlistRepository.addItem(productId);
+    return this.getWishlist();
+  }
 
-export async function clearWishlist() {
-  await query("DELETE FROM wishlist_items");
-  return getWishlist();
+  async removeItem(productId) {
+    await this.wishlistRepository.removeItem(productId);
+    return this.getWishlist();
+  }
+
+  async clear() {
+    await this.wishlistRepository.clear();
+    return this.getWishlist();
+  }
 }

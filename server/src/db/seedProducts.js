@@ -1,5 +1,5 @@
 import dotenv from "dotenv";
-import { products } from "../entity/products.js";
+import { productsSeed } from "../entities/productsSeed.js";
 import { closePool, query } from "./pool.js";
 
 dotenv.config();
@@ -20,7 +20,7 @@ async function seedProducts() {
       updated_at = NOW();
   `;
 
-  for (const product of products) {
+  for (const product of productsSeed) {
     await query(statement, [
       product.id,
       product.name,
@@ -33,7 +33,7 @@ async function seedProducts() {
     ]);
   }
 
-  console.log(`Seeded ${products.length} products`);
+  console.log(`Seeded ${productsSeed.length} products`);
 }
 
 seedProducts()

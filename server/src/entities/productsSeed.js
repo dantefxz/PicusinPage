@@ -1,4 +1,4 @@
-export const products = [
+export const productsSeed = [
   {
     id: "1",
     name: "JoJolion Complete Collection - Parte 8",
